@@ -1,0 +1,36 @@
+{
+  "@@locale": "en",
+  "appTitle": "Clean Template",
+  "tabPosts": "Posts",
+  "tabSettings": "Settings",
+  "postsTitle": "Posts",
+  "postDetailsTitle": "Post",
+  "postAuthor": "Author #{userId}",
+  "@postAuthor": {
+    "placeholders": {
+      "userId": { "type": "int" }
+    }
+  },
+  "postsEmptyTitle": "No posts yet",
+  "postsEmptyDescription": "Pull down to check again.",
+  "settingsTitle": "Settings",
+  "settingsEnvironment": "Environment",
+  "settingsBaseUrl": "Base URL",
+  "somethingWentWrong": "Something went wrong",
+  "retry": "Retry",
+  "errorBadRequest": "The request was invalid.",
+  "errorNotFound": "We couldn't find what you were looking for.",
+  "errorUnauthorized": "Your session has expired. Please sign in again.",
+  "errorNoInternet": "No internet connection.",
+  "errorUnexpected": "Something unexpected happened.",
+  "errorSendTimeout": "Sending the request took too long.",
+  "errorConnectionTimeout": "Connecting to the server took too long.",
+  "errorReceiveTimeout": "The server took too long to respond.",
+  "errorCancel": "The request was cancelled.",
+  "errorUnknown": "An unknown error occurred.",
+  "errorConflict": "That conflicts with existing data.",
+  "errorUnprocessable": "Some of the details aren't valid.",
+  "errorTooManyRequests": "Too many requests. Please wait a moment.",
+  "errorInternalServerError": "The server ran into a problem.",
+  "errorBadGateway": "The server is unreachable right now."
+}

@@ -1,0 +1,51 @@
+name: flutter_clean_template
+description: Feature-first Clean Architecture Flutter template — flavors, mock/remote data sources, Dio + Retrofit, auto_route.
+version: 1.0.0+1
+publish_to: none
+
+environment:
+  sdk: '>=3.11.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  auto_route: ^11.1.0
+  bloc: ^9.2.1
+  dio: ^5.11.1
+  flutter_bloc: ^9.1.1
+  flutter_secure_storage: ^11.1.1
+  freezed_annotation: ^3.1.0
+  get_it: ^9.2.1
+  injectable: ^3.0.0
+  intl: ^0.20.2
+  json_annotation: ^4.11.0
+  logger: ^2.7.0
+  retrofit: ^4.10.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  auto_route_generator: ^10.5.0
+  build_runner: ^2.15.0
+  flutter_lints: ^6.0.0
+  freezed: ^3.0.0
+  injectable_generator: ^3.0.2
+  json_serializable: ^6.13.2
+  mocktail: ^1.0.5
+  retrofit_generator: ^10.2.6
+
+flutter:
+  generate: true
+  uses-material-design: true
+
+  assets:
+    # Mock fixtures back the development-flavor data sources only. The
+    # `flavors` key keeps them out of staging/production bundles, which is why
+    # `--flavor` is required on every run and build: an entry carrying
+    # `flavors` is excluded when no flavor is passed.
+    # Add one entry per feature that has fixtures.
+    - path: assets/mock/post/
+      flavors:
+        - development
