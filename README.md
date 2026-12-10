@@ -290,6 +290,20 @@ flutter build apk --flavor production -t lib/main_production.dart
 
 Generated files (`*.g.dart`, `*.freezed.dart`, `injector.config.dart`, `app_router.gr.dart`, `lib/l10n/gen/`) are meant to be committed; never edit them by hand.
 
+## Working with Claude Code
+
+The repo carries the rules Claude follows, so any teammate's Claude builds features the same way:
+
+| File | Role |
+|---|---|
+| `CLAUDE.md` | the core rules and the definition of done, loaded in every session |
+| `.claude/rules/{domain,data,presentation,testing}.md` | layer-specific rules, loaded when Claude touches those paths |
+| `.claude/skills/implement-feature/` | the step-by-step workflow for a feature or endpoint ("implement the order history feature from this API doc") |
+| `.claude/settings.json` | allows the routine commands; hooks block edits to generated files and `dart format` every edited file |
+| `scripts/check_architecture.sh` | checks the rules a grep can catch; part of the definition of done, and runnable by hand or in CI |
+
+For best results, give Claude a real sample response for each endpoint and say whether it needs a login.
+
 ## Git conventions (after `./setup.sh`)
 
 - Branch names start with `feat/`, `fix/`, `refactor/` or `chore/`. `main`, `master`, `dev` and `develop` are exempt.
