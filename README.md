@@ -137,8 +137,8 @@ Widget ─► Cubit ─► UseCase ─► Repository (interface, domain/)
 Every cubit catches with the same pattern:
 
 ```dart
-} catch (e) {
-  emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e))));
+} catch (e, s) {
+  emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e, s))));
 }
 ```
 

@@ -94,13 +94,13 @@ abstract class BasePaginationCubit<T, P>
           status: const BaseStatus.success(),
         ),
       );
-    } catch (e) {
+    } catch (e, s) {
       if (generation != _generation) return;
       // The already-loaded pages stay put: a failed page 3 must not blank the
       // two pages the user is looking at.
       emit(
         state.copyWith(
-          status: BaseStatus.failure(ResponseError.from(e)),
+          status: BaseStatus.failure(ResponseError.from(e, s)),
           isLoadingMore: false,
         ),
       );

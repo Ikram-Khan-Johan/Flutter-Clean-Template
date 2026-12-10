@@ -16,8 +16,10 @@ class PostDetailsCubit extends Cubit<PostDetailsState> {
     try {
       final post = await _getPostDetails.execute(id);
       emit(state.copyWith(status: const BaseStatus.success(), post: post));
-    } catch (e) {
-      emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e))));
+    } catch (e, s) {
+      emit(
+        state.copyWith(status: BaseStatus.failure(ResponseError.from(e, s))),
+      );
     }
   }
 }

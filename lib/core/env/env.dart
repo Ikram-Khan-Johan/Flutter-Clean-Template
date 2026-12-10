@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:developer';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_clean_template/app/app.dart';
+import 'package:flutter_clean_template/core/error/error_reporter.dart';
 import 'package:flutter_clean_template/core/injector/injector.dart';
 
 /// The running flavor's configuration and the app's single bootstrap path.
@@ -45,12 +47,21 @@ abstract class Env {
   Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
     WidgetsFlutterBinding.ensureInitialized();
 
+    // Add crash reporting here, before anything can fail: set
+    // `ErrorReporter.sink` (see ErrorReporter), then remote config etc.
+
+    // Errors in build, layout and paint. presentError keeps Flutter's own
+    // console output (and the red screen in debug).
     FlutterError.onError = (details) {
-      log(details.exceptionAsString(), stackTrace: details.stack);
+      FlutterError.presentError(details);
+      ErrorReporter.report(details.exception, details.stack, fatal: true);
     };
 
-    // Add crash reporting, remote config, etc. here — before DI, so modules
-    // can depend on them.
+    // Uncaught async errors: a future nobody awaited, a callback that threw.
+    PlatformDispatcher.instance.onError = (error, stackTrace) {
+      ErrorReporter.report(error, stackTrace, fatal: true);
+      return true;
+    };
 
     await configureDependencies(name);
 
@@ -71,7 +82,7 @@ class AppBlocObserver extends BlocObserver {
 
   @override
   void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
-    log('onError(${bloc.runtimeType}, $error, $stackTrace)');
+    ErrorReporter.report(error, stackTrace);
     super.onError(bloc, error, stackTrace);
   }
 }

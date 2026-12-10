@@ -102,32 +102,51 @@ class AuthTokenInterceptor extends Interceptor {
   }
 
   /// One refresh at a time, shared by every request that asks while it runs.
+  ///
+  /// The completer is claimed before the first `await`: any gap between the
+  /// check and the claim lets concurrent 401s each start their own refresh,
+  /// and with a rotating refresh token every one after the first is refused,
+  /// which ends the session.
   Future<String?> _renew(String baseUrl) async {
     final pending = _refreshCompleter;
     if (pending != null) return pending.future;
+    final completer = _refreshCompleter = Completer<String?>();
 
+    String? newToken;
+    try {
+      newToken = await _refreshOnce(baseUrl);
+    } on Object {
+      // Storage failed: keep the session for the next attempt.
+    } finally {
+      _refreshCompleter = null;
+      completer.complete(newToken);
+    }
+    return newToken;
+  }
+
+  /// The new access token, or null when there is none to retry with. Ends
+  /// the session only when the backend refuses the refresh token.
+  Future<String?> _refreshOnce(String baseUrl) async {
     final refreshToken = await _secureStorage.getRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) {
       await _endSession();
       return null;
     }
 
-    final completer = _refreshCompleter = Completer<String?>();
-    String? newToken;
-    var rejected = false;
     try {
-      newToken = await _refresh(refreshToken, baseUrl);
-      rejected = newToken == null;
+      final newToken = await _refresh(refreshToken, baseUrl);
+      if (newToken == null) await _endSession();
+      return newToken;
     } on DioException catch (e) {
-      rejected = _rejectedStatusCodes.contains(e.response?.statusCode);
+      if (_rejectedStatusCodes.contains(e.response?.statusCode)) {
+        await _endSession();
+      }
+      return null;
     } on Object {
-      // Not the backend's refusal: keep the session for the next attempt.
+      // Not the backend's refusal (offline, timeout, bad body): keep the
+      // session for the next attempt.
+      return null;
     }
-
-    if (rejected) await _endSession();
-    completer.complete(newToken);
-    _refreshCompleter = null;
-    return newToken;
   }
 
   Future<String?> _refresh(String refreshToken, String baseUrl) async {

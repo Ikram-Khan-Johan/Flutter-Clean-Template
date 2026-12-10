@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:flutter_clean_template/core/error/error_reporter.dart';
 import 'package:flutter_clean_template/core/network/backend_error.dart';
 
 part 'response_error.freezed.dart';
@@ -51,8 +52,12 @@ sealed class ResponseError with _$ResponseError implements Exception {
     @Default(<String, List<String>>{}) Map<String, List<String>> fieldErrors,
   ]) = ErrorWithMessage;
 
+  /// Normalises anything a cubit can catch. Pass the catch's [stackTrace]:
+  /// failures that aren't ordinary network or backend errors (a payload that
+  /// doesn't match its DTO, a null-check bug) are reported to [ErrorReporter]
+  /// with it, so they are never silently shown as "unexpected".
   // ignore: prefer_constructors_over_static_methods
-  static ResponseError from(Object object) {
+  static ResponseError from(Object object, [StackTrace? stackTrace]) {
     try {
       if (object is ResponseError) return object;
 
@@ -84,6 +89,9 @@ sealed class ResponseError with _$ResponseError implements Exception {
           case DioExceptionType.connectionError:
             return const ResponseError.noInternetConnection();
           case DioExceptionType.unknown:
+            // Not a timeout, refusal or HTTP status: a TLS failure, a body
+            // that isn't valid JSON, or a bug in an interceptor.
+            ErrorReporter.report(object.error ?? object, object.stackTrace);
             return const ResponseError.unknown();
           default:
             return _fromStatusCode(object.response?.statusCode);
@@ -92,8 +100,10 @@ sealed class ResponseError with _$ResponseError implements Exception {
 
       if (object is String) return ResponseError.errorWithMessage(object);
 
+      ErrorReporter.report(object, stackTrace);
       return const ResponseError.unExpected();
-    } catch (_) {
+    } on Object catch (error, trace) {
+      ErrorReporter.report(error, trace);
       return const ResponseError.unExpected();
     }
   }

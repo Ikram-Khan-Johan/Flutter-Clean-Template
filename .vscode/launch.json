@@ -1,0 +1,44 @@
+{
+    // One entry point per flavor, and --flavor is mandatory (see README).
+    // Pick a config from the Run and Debug dropdown, then press F5.
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Development (mock data)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main_development.dart",
+            "args": ["--flavor", "development"]
+        },
+        {
+            "name": "Staging",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main_staging.dart",
+            "args": ["--flavor", "staging"]
+        },
+        {
+            "name": "Production",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main_production.dart",
+            "args": ["--flavor", "production"]
+        },
+        {
+            "name": "Production (profile mode)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main_production.dart",
+            "args": ["--flavor", "production"],
+            "flutterMode": "profile"
+        },
+        {
+            "name": "Production (release mode)",
+            "request": "launch",
+            "type": "dart",
+            "program": "lib/main_production.dart",
+            "args": ["--flavor", "production"],
+            "flutterMode": "release"
+        }
+    ]
+}

@@ -25,8 +25,8 @@ Reference: `lib/features/post/presentation/`.
   try {
     final result = await _useCase.execute(...);
     emit(state.copyWith(status: const BaseStatus.success(), data: result));
-  } catch (e) {
-    emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e))));
+  } catch (e, s) {
+    emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e, s))));
   }
   ```
 - A screen with several independent actions (e.g. load the order and confirm a pickup) can keep a separate `BaseStatus` field for each action, such as `status` and `submitStatus`.
