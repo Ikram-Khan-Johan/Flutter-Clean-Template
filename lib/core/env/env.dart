@@ -1,10 +1,11 @@
 import 'dart:async';
-import 'dart:developer';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/material.dart';
+import 'package:logger/logger.dart';
 import 'package:flutter_clean_template/app/app.dart';
+import 'package:flutter_clean_template/core/cubit/app_bloc_observer.dart';
 import 'package:flutter_clean_template/core/error/error_reporter.dart';
 import 'package:flutter_clean_template/core/injector/injector.dart';
 
@@ -49,12 +50,19 @@ abstract class Env {
 
     // Add crash reporting here, before anything can fail: set
     // `ErrorReporter.sink` (see ErrorReporter), then remote config etc.
+    // Console logging of errors needs no setup.
 
-    // Errors in build, layout and paint. presentError keeps Flutter's own
-    // console output (and the red screen in debug).
+    // Errors in build, layout and paint. presentError prints Flutter's own
+    // detailed report (with the widget that failed), so the reporter only
+    // forwards it to crash reporting instead of printing it again.
     FlutterError.onError = (details) {
       FlutterError.presentError(details);
-      ErrorReporter.report(details.exception, details.stack, fatal: true);
+      ErrorReporter.report(
+        details.exception,
+        details.stack,
+        fatal: true,
+        printed: true,
+      );
     };
 
     // Uncaught async errors: a future nobody awaited, a callback that threw.
@@ -65,24 +73,8 @@ abstract class Env {
 
     await configureDependencies(name);
 
-    Bloc.observer = const AppBlocObserver();
+    Bloc.observer = AppBlocObserver(injector<Logger>());
 
     runApp(await builder());
-  }
-}
-
-class AppBlocObserver extends BlocObserver {
-  const AppBlocObserver();
-
-  @override
-  void onChange(BlocBase<dynamic> bloc, Change<dynamic> change) {
-    super.onChange(bloc, change);
-    log('onChange(${bloc.runtimeType}, $change)');
-  }
-
-  @override
-  void onError(BlocBase<dynamic> bloc, Object error, StackTrace stackTrace) {
-    ErrorReporter.report(error, stackTrace);
-    super.onError(bloc, error, stackTrace);
   }
 }

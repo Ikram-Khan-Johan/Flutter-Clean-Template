@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:logger/logger.dart';
 import 'package:flutter_clean_template/core/constants/constants.dart';
 import 'package:flutter_clean_template/core/helper/secure_storage_service.dart';
+import 'package:flutter_clean_template/core/network/interceptor/network_log_interceptor.dart';
 import 'package:flutter_clean_template/core/network/session/session_expiry_notifier.dart';
 
 /// Attaches the stored access token to every request on the authenticated
@@ -17,6 +19,14 @@ import 'package:flutter_clean_template/core/network/session/session_expiry_notif
 ///   cleared and [SessionExpiryNotifier] fires so the app can route to login.
 ///   A refresh that could not be *made* (offline, timeout, 5xx) keeps the
 ///   tokens, so a weak connection never signs anyone out.
+/// - With a [logger], every step is logged (the 401, the refresh and its
+///   outcome), named the way [NetworkLogInterceptor] names the request:
+///
+///   ```text
+///   401 #12 GET /orders → refreshing token
+///   token refresh OK · 230 ms
+///   → #12 GET /orders (auth, retry)
+///   ```
 ///
 /// Adjust [_readTokens] to the shape your refresh endpoint returns.
 class AuthTokenInterceptor extends Interceptor {
@@ -26,6 +36,7 @@ class AuthTokenInterceptor extends Interceptor {
     this.dio,
     this.refreshDio,
     this.maxRetries = 1,
+    this.logger,
   });
 
   static const _retryCountKey = 'retryCount';
@@ -40,6 +51,9 @@ class AuthTokenInterceptor extends Interceptor {
   /// A bare client for the refresh call — injectable for tests.
   final Dio? refreshDio;
   final int maxRetries;
+
+  /// Logs the refresh flow; null keeps it silent (production).
+  final Logger? logger;
 
   Completer<String?>? _refreshCompleter;
 
@@ -96,9 +110,13 @@ class AuthTokenInterceptor extends Interceptor {
     if (current != null &&
         current.isNotEmpty &&
         options.headers['Authorization'] != 'Bearer $current') {
+      logger?.i(
+        '401 ${NetworkLogInterceptor.describe(options)} → retrying with the '
+        'token refreshed meanwhile',
+      );
       return current;
     }
-    return _renew(options.baseUrl);
+    return _renew(options);
   }
 
   /// One refresh at a time, shared by every request that asks while it runs.
@@ -107,16 +125,21 @@ class AuthTokenInterceptor extends Interceptor {
   /// check and the claim lets concurrent 401s each start their own refresh,
   /// and with a rotating refresh token every one after the first is refused,
   /// which ends the session.
-  Future<String?> _renew(String baseUrl) async {
+  Future<String?> _renew(RequestOptions options) async {
+    final request = NetworkLogInterceptor.describe(options);
     final pending = _refreshCompleter;
-    if (pending != null) return pending.future;
+    if (pending != null) {
+      logger?.i('401 $request → waiting for the token refresh in progress');
+      return pending.future;
+    }
     final completer = _refreshCompleter = Completer<String?>();
+    logger?.i('401 $request → refreshing token');
 
     String? newToken;
     try {
-      newToken = await _refreshOnce(baseUrl);
-    } on Object {
-      // Storage failed: keep the session for the next attempt.
+      newToken = await _refreshOnce(options.baseUrl);
+    } on Object catch (e) {
+      logger?.w('token refresh failed ($e) → keeping session');
     } finally {
       _refreshCompleter = null;
       completer.complete(newToken);
@@ -129,22 +152,42 @@ class AuthTokenInterceptor extends Interceptor {
   Future<String?> _refreshOnce(String baseUrl) async {
     final refreshToken = await _secureStorage.getRefreshToken();
     if (refreshToken == null || refreshToken.isEmpty) {
+      logger?.w('token refresh skipped: no refresh token → session ended');
       await _endSession();
       return null;
     }
 
+    final stopwatch = Stopwatch()..start();
+    String took() => '${stopwatch.elapsedMilliseconds} ms';
     try {
       final newToken = await _refresh(refreshToken, baseUrl);
-      if (newToken == null) await _endSession();
+      if (newToken == null) {
+        logger?.w(
+          'token refresh sent no access token → session ended · ${took()}',
+        );
+        await _endSession();
+      } else {
+        logger?.i('token refresh OK · ${took()}');
+      }
       return newToken;
     } on DioException catch (e) {
-      if (_rejectedStatusCodes.contains(e.response?.statusCode)) {
+      final status = e.response?.statusCode;
+      if (_rejectedStatusCodes.contains(status)) {
+        logger?.w(
+          'token refresh rejected ($status) → session ended · ${took()}',
+        );
         await _endSession();
+      } else {
+        logger?.w(
+          'token refresh failed (${status ?? e.type.name}) → keeping session '
+          '· ${took()}',
+        );
       }
       return null;
-    } on Object {
-      // Not the backend's refusal (offline, timeout, bad body): keep the
-      // session for the next attempt.
+    } on Object catch (e) {
+      // Not the backend's refusal (a bad body, a bug): keep the session for
+      // the next attempt.
+      logger?.w('token refresh failed ($e) → keeping session · ${took()}');
       return null;
     }
   }

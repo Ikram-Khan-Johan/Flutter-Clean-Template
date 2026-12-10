@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
 import 'package:flutter_clean_template/core/error/error_reporter.dart';
 import 'package:flutter_clean_template/core/error/response_error.dart';
 import 'package:flutter_clean_template/core/network/backend_error.dart';
@@ -46,6 +47,8 @@ void main() {
       reported.clear();
       ErrorReporter.sink = (error, stackTrace, {required fatal}) =>
           reported.add((error, stackTrace));
+      // Console output is covered in error_reporter_test.dart.
+      ErrorReporter.logger = Logger(output: _Silent());
     });
     tearDown(ErrorReporter.reset);
 
@@ -96,4 +99,9 @@ void main() {
       expect(reported, isEmpty);
     });
   });
+}
+
+class _Silent extends LogOutput {
+  @override
+  void output(OutputEvent event) {}
 }

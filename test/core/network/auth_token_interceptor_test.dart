@@ -2,8 +2,11 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logger/logger.dart';
+import 'package:flutter_clean_template/core/helper/app_logger.dart';
 import 'package:flutter_clean_template/core/helper/secure_storage_service.dart';
 import 'package:flutter_clean_template/core/network/interceptor/auth_token_interceptor.dart';
+import 'package:flutter_clean_template/core/network/interceptor/network_log_interceptor.dart';
 import 'package:flutter_clean_template/core/network/session/session_expiry_notifier.dart';
 
 /// In-memory tokens. Every read and write yields first, like the platform
@@ -44,6 +47,13 @@ class _FakeStorage extends Fake implements SecureStorageService {
     await Future<void>.delayed(Duration.zero);
     values.clear();
   }
+}
+
+class _Lines extends LogOutput {
+  final lines = <String>[];
+
+  @override
+  void output(OutputEvent event) => lines.addAll(event.lines);
 }
 
 /// Answers with [handler]'s status and JSON body, after a short delay so
@@ -88,18 +98,21 @@ void main() {
         : (401, {'message': 'Unauthenticated.'}),
   );
 
-  void useRefreshEndpoint(_Adapter refreshAdapter) {
+  void useRefreshEndpoint(_Adapter refreshAdapter, {Logger? logger}) {
     api = Dio(BaseOptions(baseUrl: 'https://api.test'))
       ..httpClientAdapter = apiAdapter;
-    api.interceptors.add(
+    api.interceptors.addAll([
       AuthTokenInterceptor(
         storage,
         sessionExpiry: sessionExpiry,
         dio: api,
         refreshDio: Dio(BaseOptions(baseUrl: 'https://api.test'))
           ..httpClientAdapter = refreshAdapter,
+        logger: logger,
       ),
-    );
+      // In the same order as NetworkModule, so the log names requests.
+      if (logger != null) NetworkLogInterceptor(logger),
+    ]);
   }
 
   setUp(() {
@@ -161,5 +174,61 @@ void main() {
 
     expect(storage.values['refresh'], 'r1');
     expect(expiries, 0);
+  });
+
+  test('logs the 401, the shared refresh and the retry', () async {
+    final output = _Lines();
+    final logger = Logger(
+      printer: appLogPrinter(colors: false),
+      output: output,
+    );
+    useRefreshEndpoint(
+      _Adapter((_) => (200, {'access_token': 'fresh', 'refresh_token': 'r2'})),
+      logger: logger,
+    );
+
+    await Future.wait([
+      for (var i = 0; i < 3; i++) api.get<dynamic>('/orders/$i'),
+    ]);
+    final log = output.lines.join('\n');
+
+    expect(
+      log,
+      contains(RegExp(r'401 #\d+ GET /orders/\d → refreshing token')),
+    );
+    expect(
+      RegExp('waiting for the token refresh in progress').allMatches(log),
+      hasLength(2),
+    );
+    expect(log, contains(RegExp(r'token refresh OK · \d+ ms')));
+    expect(
+      RegExp(r'→ #\d+ GET /orders/\d \(auth, retry\)').allMatches(log),
+      hasLength(3),
+    );
+  });
+
+  test('logs a rejected refresh as the end of the session', () async {
+    final output = _Lines();
+    useRefreshEndpoint(
+      _Adapter((_) => (401, {'message': 'Refresh token expired'})),
+      logger: Logger(printer: appLogPrinter(colors: false), output: output),
+    );
+
+    await expectLater(
+      api.get<dynamic>('/orders/1'),
+      throwsA(isA<DioException>()),
+    );
+
+    expect(
+      output.lines,
+      contains(
+        matches(RegExp(r'^token refresh rejected \(401\) → session ended')),
+      ),
+    );
+    // The original 401 still reaches the network log as the final outcome.
+    expect(
+      output.lines,
+      contains(matches(RegExp(r'^✖ #\d+ 401 GET /orders/1'))),
+    );
   });
 }
