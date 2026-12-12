@@ -60,7 +60,7 @@ class PaginationView<T, P> extends StatelessWidget {
                     padding: const EdgeInsets.all(12),
                     sliver: columns == 1 ? _list() : _rows(),
                   ),
-                  SliverToBoxAdapter(child: _footer()),
+                  SliverToBoxAdapter(child: _footer(context)),
                 ],
               ),
             ),
@@ -89,20 +89,41 @@ class PaginationView<T, P> extends StatelessWidget {
     ),
   );
 
-  Widget _footer() {
-    if (!state.isLoadingMore) return const SizedBox(height: 24);
-    return const Padding(
-      padding: EdgeInsets.all(16),
-      child: Center(child: CircularProgressIndicator.adaptive()),
-    );
+  Widget _footer(BuildContext context) {
+    if (state.isLoadingMore) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Center(child: CircularProgressIndicator.adaptive()),
+      );
+    }
+
+    // A later page failed: the loaded pages stay, and the footer says why the
+    // list stopped and offers the retry the scroll trigger no longer makes.
+    final failure = state.status.failureOrNull;
+    if (failure != null) {
+      return EmptyStateWidget(
+        icon: Icons.error_outline,
+        title: context.l10n.somethingWentWrong,
+        description: context.errorLocalization.responseError(failure),
+        // Past the last page only a refresh can have failed, and loading
+        // more would be a no-op.
+        onRetry: state.hasMore ? onLoadMore : onRefresh,
+        fillViewport: false,
+      );
+    }
+
+    return const SizedBox(height: 24);
   }
 
   bool _onScroll(ScrollNotification notification) {
     final metrics = notification.metrics;
+    // Not after a failure: every scroll event would fire the failing request
+    // again. The footer's retry button resumes paging instead.
     if (metrics.axis == Axis.vertical &&
         metrics.extentAfter < AppPagination.loadMoreThreshold &&
         state.hasMore &&
-        !state.isLoadingMore) {
+        !state.isLoadingMore &&
+        !state.status.isFailure) {
       onLoadMore();
     }
     return false;

@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:flutter_clean_template/core/constants/constants.dart';
 import 'package:flutter_clean_template/core/enum/dio_client_type.dart';
 import 'package:flutter_clean_template/core/env/env.dart';
+import 'package:flutter_clean_template/core/helper/app_logger.dart';
 import 'package:flutter_clean_template/core/helper/secure_storage_service.dart';
 import 'package:flutter_clean_template/core/network/interceptor/auth_token_interceptor.dart';
 import 'package:flutter_clean_template/core/network/interceptor/backend_error_interceptor.dart';
@@ -54,11 +55,13 @@ abstract class NetworkModule {
     Logger logger,
   ) {
     final dio = Dio(_baseOptions(Env.shared.baseUrl));
+    final logsNetwork = NetworkLogInterceptor.isEnabledFor(Env.shared.name);
     dio.interceptors.add(
       AuthTokenInterceptor(
         secureStorage,
         sessionExpiry: sessionExpiry,
         dio: dio,
+        logger: logsNetwork ? logger : null,
       ),
     );
     _addCommonInterceptors(dio, logger);
@@ -75,5 +78,5 @@ abstract class StorageModule {
 @module
 abstract class LoggerModule {
   @lazySingleton
-  Logger get logger => Logger();
+  Logger get logger => appLogger;
 }

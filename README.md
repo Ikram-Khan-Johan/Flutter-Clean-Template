@@ -37,7 +37,7 @@ Then adapt the template to your project:
 | Shape of an error body | `BackendError.fromJson` (`lib/core/network/backend_error.dart`) |
 | Pagination envelope keys | `Meta` / `Links` (`lib/core/network/models/pagination.dart`) |
 | Android app id and per-flavor names | `android/app/build.gradle.kts` (`productFlavors`) |
-| iOS flavors | See [iOS flavors](#ios-flavors) |
+| iOS bundle ids and per-flavor names | Runner target build settings (see [iOS flavors](#ios-flavors)) |
 | Theme | `lib/app/app.dart` (a seeded Material 3 theme to start from) |
 
 ---
@@ -137,8 +137,8 @@ Widget ─► Cubit ─► UseCase ─► Repository (interface, domain/)
 Every cubit catches with the same pattern:
 
 ```dart
-} catch (e) {
-  emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e))));
+} catch (e, s) {
+  emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e, s))));
 }
 ```
 
@@ -290,6 +290,20 @@ flutter build apk --flavor production -t lib/main_production.dart
 
 Generated files (`*.g.dart`, `*.freezed.dart`, `injector.config.dart`, `app_router.gr.dart`, `lib/l10n/gen/`) are meant to be committed; never edit them by hand.
 
+## Working with Claude Code
+
+The repo carries the rules Claude follows, so any teammate's Claude builds features the same way:
+
+| File | Role |
+|---|---|
+| `CLAUDE.md` | the core rules and the definition of done, loaded in every session |
+| `.claude/rules/{domain,data,presentation,testing}.md` | layer-specific rules, loaded when Claude touches those paths |
+| `.claude/skills/implement-feature/` | the step-by-step workflow for a feature or endpoint ("implement the order history feature from this API doc") |
+| `.claude/settings.json` | allows the routine commands; hooks block edits to generated files and `dart format` every edited file |
+| `scripts/check_architecture.sh` | checks the rules a grep can catch; part of the definition of done, and runnable by hand or in CI |
+
+For best results, give Claude a real sample response for each endpoint and say whether it needs a login.
+
 ## Git conventions (after `./setup.sh`)
 
 - Branch names start with `feat/`, `fix/`, `refactor/` or `chore/`. `main`, `master`, `dev` and `develop` are exempt.
@@ -297,10 +311,14 @@ Generated files (`*.g.dart`, `*.freezed.dart`, `injector.config.dart`, `app_rout
 
 ## iOS flavors
 
-Android flavors are already configured. iOS needs matching Xcode schemes before `flutter run --flavor` works there:
+iOS mirrors the Android flavors. `Runner.xcodeproj` has `Debug-`, `Release-` and `Profile-<flavor>` build configurations and one shared scheme per flavor (`development`, `staging`, `production`), so `flutter run --flavor <name>` works on both platforms.
 
-1. In Xcode, duplicate the `Debug`, `Release` and `Profile` build configurations once per flavor, named `Debug-development`, `Release-development`, and so on.
-2. Create one scheme per flavor (`development`, `staging`, `production`) and point each action at that flavor's configurations.
-3. Optionally, set a different `PRODUCT_BUNDLE_IDENTIFIER` and display name per configuration.
+| Flavor | Bundle id | App name |
+|---|---|---|
+| development | `<base>.dev` | Template Dev |
+| staging | `<base>.stg` | Template Stg |
+| production | `<base>` | Template |
 
-See the Flutter docs: *Set up flavors for iOS and macOS*.
+- Bundle ids are `PRODUCT_BUNDLE_IDENTIFIER` on each Runner configuration; the app name is the `APP_DISPLAY_NAME` build setting, which `Info.plist` reads as `$(APP_DISPLAY_NAME)`. Change them in Xcode (Runner target → Build Settings, filtered to a configuration) and keep them in step with `productFlavors` in `android/app/build.gradle.kts`.
+- The plain `Runner` scheme still builds with production identity, but always pass `--flavor`.
+- A new flavor needs its three configurations (duplicate the existing ones in Xcode → Project → Info) and a scheme copied from an existing one with its build configurations swapped.

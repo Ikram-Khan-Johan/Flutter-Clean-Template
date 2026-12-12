@@ -307,8 +307,8 @@ class ${C}Cubit extends Cubit<${C}State> {
     try {
       final items = await _get${C}List.execute();
       emit(state.copyWith(status: const BaseStatus.success(), items: items));
-    } catch (e) {
-      emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e))));
+    } catch (e, s) {
+      emit(state.copyWith(status: BaseStatus.failure(ResponseError.from(e, s))));
     }
   }
 }
